@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Math Cannon Duel: Castle Defense</title>
+    <style>
+        :root {
+            --p1-color: #ef4444;
+            --p2-color: #3b82f6;
+            --bg-sky: #87ceeb;
+            --panel-bg: rgba(255, 255, 255, 0.9);
+            --border-dark: #2d3436;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Arial Rounded MT Bold', sans-serif; }
+
+        body {
+            background-color: var(--bg-sky);
+            overflow: hidden;
+            touch-action: manipulation;
+            width: 100vw; height: 100vh;
+            display: flex; flex-direction: column;
+        }
+
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 50; background: linear-gradient(to bottom, rgba(135, 206, 235, 0.95), rgba(255, 255, 255, 0.8));
+            padding: 20px;
+        }
+        .screen.active { display: flex; }
+
+        .title-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+            max-width: 90%;
+        }
+
+        .title-icon {
+            width: clamp(40px, 10vw, 70px);
+            height: auto;
+            object-fit: contain;
+            filter: drop-shadow(0 3px 3px rgba(0,0,0,0.2));
+        }
+
+        .title-box { 
+            text-align: center; 
+            background: white; 
+            padding: 0.8rem 1.5rem; 
+            border-radius: 20px; 
+            border: 4px solid var(--border-dark); 
+            box-shadow: 0 8px 0 rgba(0,0,0,0.1);
+        }
+        
+        .title-box h1 {
+            font-size: clamp(1.2rem, 5vw, 2.2rem);
+            color: #d35400;
+            text-shadow: 2px 2px 0px #f39c12;
+            line-height: 1;
+            margin-bottom: 2px;
+        }
+
+        .title-box p {
+            font-size: clamp(0.7rem, 2.5vw, 0.9rem);
+            color: #7f8c8d;
+        }
+        
+        .mode-container { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 8px; 
+            align-items: center; 
+            width: 100%;
+            max-width: 300px;
+        }
+        
+        .btn-main {
+            background: #f39c12; color: white; border: none; padding: 10px 20px;
+            font-size: clamp(0.9rem, 3vw, 1.1rem); border-radius: 50px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 0 #e67e22; transition: all 0.1s; width: 100%;
+            text-transform: uppercase;
+        }
+        .btn-main:active { transform: translateY(2px); box-shadow: 0 2px 0 #e67e22; }
+        .btn-start { background: #27ae60; box-shadow: 0 5px 0 #219150; margin-top: 10px; font-size: 1.2rem; }
+        .btn-start:active { box-shadow: 0 2px 0 #219150; }
+
+        .top-nav {
+            position: absolute; top: 10px; right: 10px; z-index: 100;
+            display: flex; gap: 8px;
+        }
+        .icon-btn {
+            background: white; border: 2px solid var(--border-dark); border-radius: 10px;
+            width: 35px; height: 35px; font-size: 1rem; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .battle-area {
+            width: 100%; flex: 1; position: relative;
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; display: block; }
+
+        .ui-container {
+            width: 100%; padding: 6px;
+            display: flex; justify-content: center;
+            background: rgba(45, 52, 54, 0.1); gap: 6px; height: 125px; 
+            z-index: 10;
+        }
+
+        .player-panel {
+            width: 49%; 
+            background: var(--panel-bg); 
+            border: 3px solid var(--border-dark);
+            display: flex; flex-direction: column;
+            padding: 5px; position: relative;
+            border-radius: 12px;
+        }
+
+        .question-text {
+            font-size: 1.1rem; font-weight: bold; text-align: center;
+            margin-bottom: 4px; color: #2d3436;
+        }
+
+        .answers-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 4px; flex-grow: 1;
+        }
+
+        .ans-btn {
+            background: #fff; border: 1.5px solid var(--border-dark);
+            font-size: 0.9rem; font-weight: bold; cursor: pointer;
+            border-radius: 8px; transition: background 0.1s;
+        }
+        .ans-btn:active { background: #eee; }
+        .ans-btn.correct { background: #2ecc71 !important; color: white; border-color: #27ae60; }
+        .ans-btn.wrong { background: #e74c3c !important; color: white; border-color: #c0392b; }
+
+        .mode-indicator {
+            position: absolute; top: 10px; left: 10px; background: white;
+            padding: 4px 12px; border-radius: 15px; border: 2px solid var(--border-dark);
+            font-weight: bold; font-size: 0.75rem; color: #2d3436;
+        }
+
+        .wind-indicator {
+            position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%);
+            background: rgba(255,255,255,0.7); padding: 2px 12px; border-radius: 12px;
+            font-size: 0.75rem; font-weight: bold; border: 1.5px solid var(--border-dark);
+            color: #2c3e50; pointer-events: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex; align-items: center; gap: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="home-screen" class="screen active">
+        <div class="title-container">
+            <img src="https://imgur.com/MFd8iT8.png" alt="Ikon Kastil Kiri" class="title-icon">
+            <div class="title-box">
+                <h1>CASTLE DUEL</h1>
+                <p>Matematika adalah Senjatamu!</p>
+            </div>
+            <img src="https://imgur.com/MFd8iT8.png" alt="Ikon Kastil Kanan" class="title-icon" style="transform: scaleX(-1); filter: hue-rotate(150deg) brightness(0.8) drop-shadow(0 3px 3px rgba(0,0,0,0.2));">
+        </div>
+        
+        <div class="mode-container">
+            <button class="btn-main" id="mode-mul" onclick="game.setMode('multiplication')">✖ PERKALIAN</button>
+            <button class="btn-main" id="mode-div" onclick="game.setMode('division')">➗ PEMBAGIAN</button>
+            <button class="btn-main" id="mode-mix" onclick="game.setMode('mixed')" style="background:#6c5ce7; box-shadow:0 4px 0 #4834d4;">🌀 CAMPURAN</button>
+            <button class="btn-main btn-start" onclick="game.start()">MULAI DUEL!</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen" style="background:none; padding: 0;">
+        <div class="mode-indicator" id="current-mode-label">Mode: Campuran</div>
+        <div class="wind-indicator">
+            <span>🌬️</span>
+            <span id="wind-label">Angin: Menengah</span>
+        </div>
+        <div class="top-nav">
+            <button class="icon-btn" onclick="game.toggleFullscreen()">⛶</button>
+            <button class="icon-btn" id="audio-toggle-btn" onclick="game.toggleAudio()">🔊</button>
+            <button class="icon-btn" onclick="game.goHome()">🏠</button>
+        </div>
+
+        <div class="battle-area" id="canvas-container">
+            <canvas id="game-canvas"></canvas>
+        </div>
+
+        <div class="ui-container">
+            <div class="player-panel" id="p1-panel">
+                <div class="question-text" id="p1-question">?</div>
+                <div class="answers-grid" id="p1-answers"></div>
+            </div>
+
+            <div class="player-panel" id="p2-panel" style="border-color: #e74c3c;">
+                <div class="question-text" id="p2-question" style="color: #c0392b;">?</div>
+                <div class="answers-grid" id="p2-answers"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-over-screen" class="screen">
+        <div class="title-box" style="margin-bottom: 20px;">
+            <h1 id="winner-display" style="font-size: 1.8rem; color: #2d3436;">PLAYER 1 MENANG!</h1>
+        </div>
+        <div class="mode-container">
+            <button class="btn-main btn-start" onclick="game.start()">MAIN LAGI</button>
+            <button class="btn-main" onclick="game.goHome()">MENU UTAMA</button>
+        </div>
+    </div>
+
+    <script>
+        class QuestionGenerator {
+            static generate(mode) {
+                let type = mode;
+                if (mode === 'mixed') {
+                    type = Math.random() > 0.5 ? 'multiplication' : 'division';
+                }
+
+                let n1, n2, ans, text;
+                if(type === 'multiplication') {
+                    n1 = Math.floor(Math.random() * 9) + 2;
+                    n2 = Math.floor(Math.random() * 9) + 2;
+                    ans = n1 * n2;
+                    text = `${n1} × ${n2}`;
+                } else {
+                    ans = Math.floor(Math.random() * 9) + 2;
+                    n2 = Math.floor(Math.random() * 9) + 2;
+                    text = `${ans * n2} ÷ ${n2}`;
+                }
+
+                let opts = new Set([ans]);
+                while(opts.size < 4) {
+                    let off = Math.floor(Math.random() * 10) - 5;
+                    if(off !== 0 && ans + off > 0) opts.add(ans + off);
+                }
+                return { text, answer: ans, options: Array.from(opts).sort(() => Math.random() - 0.5) };
+            }
+        }
+
+        class AudioManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.bgmInterval = null;
+            }
+            init() { 
+                if(!this.ctx) {
+                    try {
+                        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                        this.startBGM();
+                    } catch(e) {}
+                }
+            }
+            play(freq, type='sine', dur=0.2, vol=0.1) {
+                if(this.muted || !this.ctx) return;
+                try {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.type = type;
+                    o.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    g.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.start(); o.stop(this.ctx.currentTime + dur);
+                } catch(e) {}
+            }
+            startBGM() {
+                if(this.bgmInterval) return;
+                const notes = [261.63, 329.63, 392.00, 523.25];
+                let i = 0;
+                this.bgmInterval = setInterval(() => {
+                    if(!this.muted) this.play(notes[i++ % notes.length], 'sine', 0.5, 0.01);
+                }, 1000);
+            }
+            shoot() { this.play(150, 'triangle', 0.4, 0.15); }
+            hit() { this.play(60, 'sawtooth', 0.8, 0.3); }
+            correct() { this.play(880, 'sine', 0.2, 0.1); }
+            wrong() { this.play(110, 'square', 0.4, 0.1); }
+        }
+
+        class AnimationEngine {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.projectiles = [];
+                this.particles = [];
+                this.windParticles = [];
+                this.smokeTimer = 0;
+                this.windPower = 50; 
+                this.windTime = 0;
+                
+                this.assets = {
+                    castle: new Image(),
+                    background: new Image()
+                };
+                this.assets.castle.src = "https://imgur.com/MFd8iT8.png";
+                this.assets.background.src = "https://imgur.com/qBDgDl3.png";
+                
+                for(let i=0; i<15; i++) {
+                    this.windParticles.push({
+                        x: Math.random() * window.innerWidth,
+                        y: Math.random() * window.innerHeight * 0.7,
+                        speed: Math.random() * 100 + 50,
+                        len: Math.random() * 30 + 20,
+                        opacity: Math.random() * 0.3 + 0.1
+                    });
+                }
+                this.resize();
+            }
+
+            resize() {
+                const container = document.getElementById('canvas-container');
+                if (container) {
+                    this.canvas.width = container.clientWidth;
+                    this.canvas.height = container.clientHeight;
+                }
+            }
+
+            drawCastle(x, y, isP2, hp) {
+                const ctx = this.ctx;
+                const size = 200; 
+
+                ctx.save();
+                if(isP2) {
+                    ctx.translate(x - size, y - size + 30); 
+                    ctx.scale(-1, 1);
+                    ctx.translate(-size, 0);
+                    ctx.filter = 'hue-rotate(150deg) brightness(0.8)';
+                } else {
+                    ctx.translate(x, y - size + 30);
+                }
+                
+                if(this.assets.castle.complete) {
+                    ctx.drawImage(this.assets.castle, 0, 0, size, size);
+                }
+                ctx.restore();
+
+                const barW = 120;
+                const barX = isP2 ? x - size/2 : x + size/2;
+                const barY = y - size - 10;
+
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                this.roundRect(ctx, barX - barW/2, barY, barW, 10, 5);
+                ctx.fill();
+                
+                const hpPercent = Math.max(0, Math.min(1, hp / 100));
+                ctx.fillStyle = hp > 40 ? '#2ecc71' : (hp > 20 ? '#f39c12' : '#e74c3c');
+                this.roundRect(ctx, barX - barW/2 + 1, barY + 1, (barW - 2) * hpPercent, 8, 4);
+                ctx.fill();
+            }
+
+            roundRect(ctx, x, y, w, h, r) {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+            }
+
+            createParticles(x, y, type, colorOverride = null, hpRatio = 1.0) {
+                let count = 0;
+                if (type === 'explosion') count = 30;
+                else if (type === 'damaged-fx') {
+                    count = Math.ceil((1 - hpRatio) * 8);
+                } else {
+                    count = 8;
+                }
+
+                for(let i=0; i<count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * (type === 'explosion' ? 5 : 1.2);
+                    
+                    let isFire = type === 'damaged-fx' && Math.random() > 0.5 && hpRatio < 0.6;
+                    
+                    this.particles.push({
+                        x, y,
+                        vx: Math.cos(angle) * speed * 50 + (type.includes('smoke') ? this.windPower : 0),
+                        vy: Math.sin(angle) * speed * 50 - (type.includes('smoke') || type === 'damaged-fx' ? 40 : 0),
+                        life: 1.0,
+                        size: Math.random() * (type === 'explosion' ? 20 : (isFire ? 8 : 12)) + 4,
+                        color: colorOverride || (type === 'explosion' ? 
+                            (Math.random() > 0.6 ? '#ff9f43' : '#ffea00') : 
+                            isFire ? (Math.random() > 0.5 ? '#e67e22' : '#f1c40f') : 
+                            (type === 'damaged-fx' && hpRatio < 0.4 ? `rgba(45,52,54,${0.6 + Math.random()*0.3})` : `rgba(149,165,166,${0.4 + Math.random()*0.3})`)), 
+                        type: type,
+                        isFire: isFire
+                    });
+                }
+            }
+
+            update(dt, p1Hp, p2Hp) {
+                this.windTime += dt;
+                this.windPower = 40 + Math.sin(this.windTime * 0.5) * 30;
+
+                this.smokeTimer += dt;
+                const p1Ratio = p1Hp / 100;
+                const p2Ratio = p2Hp / 100;
+
+                if(this.smokeTimer > 0.15) {
+                    if(p1Hp < 100) this.createParticles(80 + Math.random()*40, this.canvas.height - 150, 'damaged-fx', null, p1Ratio);
+                    if(p2Hp < 100) this.createParticles(this.canvas.width - 120 + Math.random()*40, this.canvas.height - 150, 'damaged-fx', null, p2Ratio);
+                    this.smokeTimer = 0;
+                }
+
+                this.windParticles.forEach(wp => {
+                    wp.x += (wp.speed + this.windPower) * dt;
+                    if (wp.x > this.canvas.width + 50) {
+                        wp.x = -50;
+                        wp.y = Math.random() * this.canvas.height * 0.7;
+                    }
+                });
+
+                this.projectiles.forEach((p, i) => {
+                    p.time += dt;
+                    p.x += (p.vx + this.windPower * 0.1) * dt;
+                    p.y += (p.vy + p.gravity * p.time) * dt;
+                    p.trail.push({x: p.x, y: p.y});
+                    if(p.trail.length > 8) p.trail.shift();
+
+                    if(p.time >= p.duration) {
+                        if(p.isHit) {
+                            this.createParticles(p.x, p.y, 'explosion');
+                            p.onImpact();
+                        } else {
+                            this.createParticles(p.x, p.y, 'smoke');
+                        }
+                        this.projectiles.splice(i, 1);
+                    }
+                });
+
+                this.particles.forEach((p, i) => {
+                    const windForce = p.type.includes('smoke') || p.type === 'damaged-fx' ? this.windPower : 0;
+                    p.x += (p.vx + windForce) * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt * (p.isFire ? 2.5 : (p.type === 'explosion' ? 1.8 : 0.7));
+                    if(p.life <= 0) this.particles.splice(i, 1);
+                });
+
+                const windLabel = document.getElementById('wind-label');
+                if (windLabel) {
+                    const level = this.windPower > 60 ? 'Kuat' : (this.windPower > 30 ? 'Menengah' : 'Tenang');
+                    windLabel.innerText = `Angin: ${level}`;
+                }
+            }
+
+            render(p1Hp, p2Hp) {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+                const groundY = h * 0.98; 
+
+                ctx.clearRect(0,0,w,h);
+                if(this.assets.background.complete) ctx.drawImage(this.assets.background, 0, 0, w, h);
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 1;
+                this.windParticles.forEach(wp => {
+                    ctx.globalAlpha = wp.opacity;
+                    ctx.beginPath();
+                    ctx.moveTo(wp.x, wp.y);
+                    ctx.lineTo(wp.x - wp.len, wp.y);
+                    ctx.stroke();
+                });
+                ctx.globalAlpha = 1.0;
+
+                this.drawCastle(0, groundY, false, p1Hp);
+                this.drawCastle(w, groundY, true, p2Hp);
+
+                this.projectiles.forEach(p => {
+                    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                    p.trail.forEach((t, j) => {
+                        ctx.beginPath(); ctx.arc(t.x, t.y, j * 1.2, 0, Math.PI*2); ctx.fill();
+                    });
+                    ctx.fillStyle = '#2d3436';
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI*2); ctx.fill();
+                });
+
+                this.particles.forEach(p => {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    
+                    if(p.isFire) {
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = p.color;
+                    } else {
+                        ctx.shadowBlur = 0;
+                    }
+
+                    ctx.beginPath(); 
+                    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2); 
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1.0;
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('game-canvas');
+                this.anim = new AnimationEngine(this.canvas);
+                this.audio = new AudioManager();
+                this.p1 = { id: 1, hp: 100, side: 'p1' };
+                this.p2 = { id: 2, hp: 100, side: 'p2' };
+                this.mode = 'mixed';
+                this.running = false;
+                window.addEventListener('resize', () => this.anim.resize());
+            }
+
+            setMode(m) {
+                this.mode = m;
+                ['mul', 'div', 'mix'].forEach(id => {
+                    const btn = document.getElementById(`mode-${id}`);
+                    if(btn) {
+                        btn.style.outline = 'none';
+                        btn.style.filter = 'brightness(1)';
+                    }
+                });
+                const shortId = m.substring(0, 3);
+                const activeBtn = document.getElementById(`mode-${shortId}`);
+                if(activeBtn) {
+                    activeBtn.style.outline = '3px solid white';
+                    activeBtn.style.filter = 'brightness(1.1)';
+                }
+                
+                const labels = { multiplication: 'Perkalian', division: 'Pembagian', mixed: 'Campuran' };
+                document.getElementById('current-mode-label').innerText = `Mode: ${labels[m]}`;
+            }
+
+            start() {
+                this.audio.init();
+                this.p1.hp = 100; this.p2.hp = 100;
+                this.running = true;
+                this.anim.particles = [];
+                this.anim.projectiles = [];
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById('game-screen').classList.add('active');
+                this.anim.resize();
+                this.newQuest(this.p1);
+                this.newQuest(this.p2);
+                this.loop();
+            }
+
+            goHome() {
+                this.running = false;
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById('home-screen').classList.add('active');
+            }
+
+            newQuest(p) {
+                p.quest = QuestionGenerator.generate(this.mode);
+                const container = document.getElementById(`${p.side}-answers`);
+                document.getElementById(`${p.side}-question`).innerText = p.quest.text;
+                container.innerHTML = '';
+                p.quest.options.forEach(o => {
+                    const b = document.createElement('button');
+                    b.className = 'ans-btn';
+                    b.innerText = o;
+                    b.onclick = () => this.handleAnswer(p, o, b);
+                    container.appendChild(b);
+                });
+            }
+
+            handleAnswer(p, val, btn) {
+                if (btn.disabled) return;
+                const isCorrect = val === p.quest.answer;
+                const btns = document.getElementById(`${p.side}-answers`).querySelectorAll('button');
+                btns.forEach(b => b.disabled = true);
+
+                if(isCorrect) {
+                    btn.classList.add('correct');
+                    this.audio.correct();
+                    this.shoot(p, true);
+                } else {
+                    btn.classList.add('wrong');
+                    this.audio.wrong();
+                    this.shoot(p, false);
+                }
+
+                setTimeout(() => { if(this.running) this.newQuest(p); }, 1000);
+            }
+
+            shoot(p, isHit) {
+                const isP1 = p.id === 1;
+                this.audio.shoot();
+                
+                const startX = isP1 ? 100 : this.canvas.width - 100;
+                const groundY = this.canvas.height * 0.98;
+                const shootY = groundY - 150;
+
+                this.anim.createParticles(startX, shootY, 'smoke');
+
+                const targetX = isHit ? (isP1 ? this.canvas.width - 100 : 100) : this.canvas.width * 0.5;
+                const duration = 0.8;
+                const gravity = 900;
+                const vx = (targetX - startX) / duration;
+                const vy = (groundY - 150 - shootY) / duration - 0.5 * gravity * duration;
+
+                this.anim.projectiles.push({
+                    x: startX, y: shootY, vx, vy, gravity, trail: [],
+                    time: 0, duration, isHit,
+                    onImpact: () => {
+                        this.audio.hit();
+                        if(isHit) {
+                            if(isP1) {
+                                this.p2.hp = Math.max(0, this.p2.hp - 10);
+                            } else {
+                                this.p1.hp = Math.max(0, this.p1.hp - 10);
+                            }
+                            this.checkWin();
+                        }
+                    }
+                });
+            }
+
+            checkWin() {
+                if(this.p1.hp <= 0 || this.p2.hp <= 0) {
+                    setTimeout(() => {
+                        this.running = false;
+                        document.getElementById('winner-display').innerText = this.p1.hp > 0 ? "PLAYER 1 MENANG!" : "PLAYER 2 MENANG!";
+                        document.getElementById('game-over-screen').classList.add('active');
+                    }, 500);
+                }
+            }
+
+            toggleAudio() { 
+                this.audio.muted = !this.audio.muted; 
+                document.getElementById('audio-toggle-btn').innerText = this.audio.muted ? '🔇' : '🔊';
+            }
+            toggleFullscreen() {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+                else if (document.exitFullscreen) document.exitFullscreen();
+            }
+
+            loop() {
+                if(!this.running) return;
+                this.anim.update(0.016, this.p1.hp, this.p2.hp);
+                this.anim.render(this.p1.hp, this.p2.hp);
+                requestAnimationFrame(() => this.loop());
+            }
+        }
+
+        const game = new Game();
+        window.onload = () => { 
+            game.anim.resize(); 
+            game.setMode('mixed');
+        };
+    </script>
+</body>
+</html>
